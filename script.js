@@ -1,177 +1,126 @@
-// Initialize on DOM ready
-document.addEventListener('DOMContentLoaded', function() {
-    // Initialize section navigation highlighting
-    initSectionNavHighlight();
-    
-    // Feature buttons functionality
-    initFeatureButtons();
-    
-    // Smooth scrolling for anchor links
-    initSmoothScrolling();
-    
-    // Mobile sidebar toggle if needed
-    initMobileSidebar();
-    
-    // Search button functionality
-    initSearchButton();
-    
-    // Make header sticky on scroll
-    initStickyHeader();
+"use strict";
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const menu = document.querySelector("#menu");
+const rail = document.querySelector("aside nav");
+const links = [...rail.querySelectorAll("a")];
+const headings = links.map(link => document.querySelector(link.hash));
+const shortcuts = [...document.querySelectorAll(".shortcuts a")];
+let current = -1;
+
+function updateContents() {
+  const bottom = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+  let index = 0;
+  headings.forEach((heading, i) => {
+    if (bottom || heading.getBoundingClientRect().top <= 124) index = i;
+  });
+  if (index !== current) {
+    document.querySelectorAll("nav a[aria-current]").forEach(a => a.removeAttribute("aria-current"));
+    document.querySelectorAll(`aside a[href="${links[index].hash}"], #menu a[href="${links[index].hash}"]`).forEach(a => a.setAttribute("aria-current", "location"));
+    const section = shortcuts.findLast(a => headings.indexOf(document.querySelector(a.hash)) <= index);
+    section?.setAttribute("aria-current", "location");
+    current = index;
+  }
+  rail.style.setProperty("--marker", `${links[index].offsetTop}px`);
+}
+
+addEventListener("scroll", updateContents, { passive: true });
+addEventListener("resize", updateContents);
+document.fonts.ready.then(updateContents);
+document.addEventListener("click", event => {
+  if (!menu.contains(event.target) || event.target.closest("a")) menu.open = false;
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && menu.open) {
+    menu.open = false;
+    menu.querySelector("summary").focus();
+  }
 });
 
-// Initialize section navigation highlighting based on scroll position
-function initSectionNavHighlight() {
-    const sections = document.querySelectorAll('h2[id], .feature-buttons[id], section[id]');
-    const navLinks = document.querySelectorAll('.side-nav a');
-    
-    if (sections.length === 0 || navLinks.length === 0) return;
-    
-    // Highlight the current section in navigation
-    function highlightNavOnScroll() {
-        const scrollPosition = window.scrollY + 100;
-        
-        sections.forEach(section => {
-            const sectionTop = section.offsetTop;
-            const sectionHeight = section.offsetHeight;
-            const sectionId = section.getAttribute('id');
-            
-            if (sectionId && 
-                scrollPosition >= sectionTop && 
-                scrollPosition < sectionTop + sectionHeight) {
-                
-                navLinks.forEach(link => {
-                    link.classList.remove('active');
-                    if (link.getAttribute('href') === `#${sectionId}`) {
-                        link.classList.add('active');
-                    }
-                });
-            }
-        });
-        
-        // If we're at the top of the page and no section is highlighted,
-        // highlight the first nav item (likely "Home" or "Introduction")
-        if (scrollPosition < 300) {
-            navLinks.forEach((link, index) => {
-                link.classList.remove('active');
-                if (index === 0) {
-                    link.classList.add('active');
-                }
-            });
-        }
-    }
-    
-    window.addEventListener('scroll', highlightNavOnScroll);
-    highlightNavOnScroll(); // Run once on initial load
+for (const image of document.querySelectorAll("article figure img")) {
+  const link = document.createElement("a");
+  link.href = image.src;
+  link.target = "_blank";
+  link.rel = "noopener";
+  image.replaceWith(link);
+  link.append(image);
 }
 
-// Initialize feature buttons
-function initFeatureButtons() {
-    const featureButtons = document.querySelectorAll('.feature-button');
-    const demoImages = document.querySelectorAll('.demo-image');
-    
-    featureButtons.forEach((button, index) => {
-        button.addEventListener('click', function() {
-            // Reset all buttons
-            featureButtons.forEach(btn => {
-                btn.classList.remove('active');
-            });
-            
-            // Mark this button as active
-            button.classList.add('active');
-            
-            // If we have matching demo images, we could show/hide them based on selection
-            // This is a simplified example - in a real app, you'd likely have more complex logic
-            if (demoImages.length > 0) {
-                const demoIndex = Math.floor(index / 4); // Assuming 4 buttons per row
-                if (demoImages[demoIndex]) {
-                    // You could change the image source or content here
-                    // For now, just add a small animation
-                    demoImages[demoIndex].style.transform = 'scale(0.98)';
-                    setTimeout(() => {
-                        demoImages[demoIndex].style.transform = 'scale(1)';
-                    }, 200);
-                }
-            }
-        });
+const copy = document.querySelector("#copy");
+const citation = document.querySelector("#bibtex-content");
+let resetCopy;
+copy.hidden = false;
+copy.onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(citation.textContent);
+    copy.textContent = "Copied";
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(citation);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    copy.textContent = "Selected — copy manually";
+  }
+  clearTimeout(resetCopy);
+  resetCopy = setTimeout(() => { copy.textContent = "Copy"; }, 2300);
+};
+
+// Each SVG is an original program embedded in the paper's teaser, in display order.
+const groups = [...document.querySelectorAll(".samples")];
+const controls = document.querySelector(".gallery-controls");
+const promptLine = document.querySelector("#prompt");
+const inspector = document.querySelector("#inspector");
+const slider = inspector.querySelector("input");
+const code = inspector.querySelector("code");
+let activeGroup = groups[0];
+
+function replay() {
+  if (reducedMotion.matches) return;
+  activeGroup.querySelectorAll("svg").forEach((svg, i) => {
+    [...svg.children].forEach((shape, j) => {
+      shape.getAnimations().forEach(animation => animation.cancel());
+      shape.animate([{ opacity: 0 }, { opacity: shape.getAttribute("opacity") || 1 }], {
+        duration: 210, delay: i * 85 + j * 590 / svg.childElementCount, fill: "backwards"
+      });
     });
+  });
 }
 
-// Initialize smooth scrolling for anchor links
-function initSmoothScrolling() {
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-        anchor.addEventListener('click', function (e) {
-            e.preventDefault();
-            
-            const targetId = this.getAttribute('href');
-            if (targetId === '#') return;
-            
-            const targetElement = document.querySelector(targetId);
-            if (targetElement) {
-                targetElement.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
-                });
-                
-                // Update URL hash without jumping
-                history.pushState(null, null, targetId);
-                
-                // Update active state in navigation
-                document.querySelectorAll('.side-nav a').forEach(navLink => {
-                    navLink.classList.remove('active');
-                });
-                this.classList.add('active');
-            }
-        });
-    });
+function inspect(button, index) {
+  const svg = button.querySelector("svg").cloneNode(true);
+  inspector.querySelector(".drawing").replaceChildren(svg);
+  inspector.querySelector("h2").textContent = `${activeGroup.dataset.name} · ${index + 1} / ${activeGroup.childElementCount}`;
+  const shapes = [...svg.children];
+  slider.max = shapes.length;
+  slider.oninput = () => {
+    svg.replaceChildren(...shapes.slice(0, slider.valueAsNumber));
+    inspector.querySelector("output").value = `${slider.value} / ${slider.max}`;
+    // Serialize only the visible elements so the program matches the preview.
+    code.textContent = new XMLSerializer().serializeToString(svg).replace(/></g, ">\n<");
+    code.parentElement.scrollTop = code.parentElement.scrollHeight;
+  };
+  slider.value = slider.max;
+  inspector.showModal();
+  slider.oninput();
+  code.parentElement.scrollTop = 0;
 }
 
-// Initialize mobile sidebar functionality
-function initMobileSidebar() {
-    // This would be implemented if we had a mobile toggle button
-    // For now, we're using CSS media queries to handle mobile layout
-    
-    // Example of how we might implement this:
-    /*
-    const mobileToggle = document.querySelector('.mobile-sidebar-toggle');
-    const sidebar = document.querySelector('.sidebar-nav');
-    
-    if (mobileToggle && sidebar) {
-        mobileToggle.addEventListener('click', function() {
-            sidebar.classList.toggle('active');
-            document.body.classList.toggle('sidebar-open');
-        });
-    }
-    */
+for (const group of groups) {
+  const option = document.createElement("button");
+  option.textContent = group.dataset.name;
+  option.setAttribute("aria-pressed", group === activeGroup);
+  option.onclick = () => {
+    activeGroup = group;
+    for (const item of groups) item.hidden = item !== group;
+    for (const item of option.parentElement.children) item.setAttribute("aria-pressed", item === option);
+    promptLine.textContent = `“${group.dataset.prompt}”`;
+    replay();
+  };
+  controls.querySelector("div").append(option);
+  [...group.children].forEach((button, index) => {
+    button.onclick = () => inspect(button, index);
+  });
 }
-
-// Initialize search button functionality
-function initSearchButton() {
-    const searchButton = document.querySelector('.search-button');
-    
-    if (searchButton) {
-        searchButton.addEventListener('click', function() {
-            // In a real app, you'd open a search modal or navigate to a search page
-            alert('搜索功能将在未来版本中推出！');
-        });
-    }
-}
-
-// Make header sticky on scroll with a slight animation
-function initStickyHeader() {
-    const header = document.querySelector('header');
-    let lastScrollTop = 0;
-    
-    window.addEventListener('scroll', function() {
-        const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-        
-        if (scrollTop > lastScrollTop && scrollTop > 100) {
-            // Scrolling down
-            header.style.transform = 'translateY(-100%)';
-        } else {
-            // Scrolling up
-            header.style.transform = 'translateY(0)';
-        }
-        
-        lastScrollTop = scrollTop;
-    });
-} 
+controls.hidden = false;
+document.querySelector("#replay").onclick = replay;
+if (!location.hash || location.hash === "#top") replay();
